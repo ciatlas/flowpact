@@ -1,6 +1,6 @@
 {
   "name": "@flowpact/language-server",
-  "version": "0.29.1",
+  "version": "0.29.3",
   "private": true,
   "description": "Language server for flowpact: diagnostics, hover traces, go to definition and references across workflow calls.",
   "type": "module",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@ciatlas/core": "github:ciatlas/core#v2.7.0",
     "@flowpact/lint": "workspace:*",
-    "vscode-languageserver": "^10.1.2",
+    "vscode-languageserver": "^11.0.0",
     "vscode-languageserver-textdocument": "^1.0.15",
     "vscode-uri": "^3.2.0"
   }
