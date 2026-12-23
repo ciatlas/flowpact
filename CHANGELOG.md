@@ -4,6 +4,14 @@ All notable changes to flowpact (called wfc before 0.2.0) are documented here. T
 [Semantic Versioning](https://semver.org/). Rule codes (`FPnnn`) are stable: a code never changes meaning, and removed
 codes are not reused. They were renamed once, from `WFCnnn` to `FPnnn` with the same numbers, in 0.2.0.
 
+## [0.29.4](https://github.com/ciatlas/flowpact/compare/v0.29.3...v0.29.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update dependency string-width to v9 ([#292](https://github.com/ciatlas/flowpact/issues/292)) ([f43f55b](https://github.com/ciatlas/flowpact/commit/f43f55be9b4869e35ffdb90552c4c7341f19753f))
+* **deps:** update dependency vscode-languageserver to v11 ([#293](https://github.com/ciatlas/flowpact/issues/293)) ([c8cc0f0](https://github.com/ciatlas/flowpact/commit/c8cc0f0bbc389328be9d37d86ebea5ffbf2dec99))
+
 ## [0.29.3](https://github.com/ciatlas/flowpact/compare/v0.29.2...v0.29.3) (2026-11-30)
 
 
