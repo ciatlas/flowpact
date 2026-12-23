@@ -40,8 +40,19 @@ jobs:
           test -s "$PATCH"
           test -n "$ARTIFACT_ID"
       # By the artifact-id output, which also checks that it names the uploaded artifact. A digest that does not match
-      # the one the action finalized fails the download.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      # the one the action finalized fails the download. GitHub's lookup can miss an artifact for a moment after its
+      # upload, so a failed download gets one more try; the second one fails the job.
+      - id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.drift.outputs.artifact-id }}
+          path: ${{ runner.temp }}/downloaded
+      - name: Wait before the second try
+        if: steps.download.outcome == 'failure'
+        run: sleep 30
+      - if: steps.download.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.drift.outputs.artifact-id }}
           path: ${{ runner.temp }}/downloaded
