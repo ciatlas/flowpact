@@ -419,7 +419,7 @@ const redundantEmptyComparison = defineRule({
       "An `if:` treats `''`, `null`, `0` and `false` as false and every other value as true, so `x != ''` decides it " +
       "the same way as `x`, and `x == ''` as `!x`. Outside a condition the comparison matters: under `env:`, `with:` " +
       'or `outputs:` it turns the value into `true` or `false`, and `continue-on-error:` accepts only a boolean.',
-    fix: "Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. The editor offers it as a quick fix where the change is certain.",
+    fix: "Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. `flowpact lint --fix` removes it where the change is certain, and the editor offers it as a quick fix.",
     scope:
       "Only a comparison with the string `''` that decides the condition: the whole `if:`, or an operand of `!`, `&&` " +
       "or `||` in it. Not `!= null`, `!= 0` or `!= false`, which differ for `'0'`; not inside a comparison, a function's " +
@@ -584,7 +584,7 @@ function reportEmptyComparison(ctx: RuleContext, found: EmptyComparison): void {
         ? "`== ''` is a negation in a condition, which already treats '' as false"
         : "`!= ''` is redundant in a condition, which already treats '' as false",
     loc: segmentLoc(ctx.index, seg, found.comparison) ?? seg.loc,
-    ...(fix && edits ? { suggestions: [{ title: fix.title, edits }] } : {}),
+    ...(fix && edits ? { suggestions: [{ title: fix.title, edits, safe: true }] } : {}),
   });
 }
 

@@ -25109,7 +25109,7 @@ var redundantEmptyComparison = defineRule({
   docs: {
     summary: "A condition compares a value with `''` (`!= ''`, `== ''`), which `if:` already does by itself.",
     why: "An `if:` treats `''`, `null`, `0` and `false` as false and every other value as true, so `x != ''` decides it the same way as `x`, and `x == ''` as `!x`. Outside a condition the comparison matters: under `env:`, `with:` or `outputs:` it turns the value into `true` or `false`, and `continue-on-error:` accepts only a boolean.",
-    fix: "Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. The editor offers it as a quick fix where the change is certain.",
+    fix: "Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. `flowpact lint --fix` removes it where the change is certain, and the editor offers it as a quick fix.",
     scope: "Only a comparison with the string `''` that decides the condition: the whole `if:`, or an operand of `!`, `&&` or `||` in it. Not `!= null`, `!= 0` or `!= false`, which differ for `'0'`; not inside a comparison, a function's arguments (`case()` requires real booleans) or an `if:` with text around its `${{ }}`, which is always true; not under `env:`, `with:`, `outputs:` or `continue-on-error:`. While FP105 runs, not for an optional input without a default: FP105 reports one decided by its truthiness, and counts `!= ''` as handling the omitted case. Nor a condition that a YAML alias shares with another key (`if: *flag`), whose text may be a value. Off by default: the comparison is harmless, and some prefer it written out; turn it on with `FP507: info`. The quick fix is offered for a condition written on one line, not in a single-quoted YAML string, in a file with LF line endings; not for a value in parentheses (`(a || b) != ''`) or a matrix value (YAML's `.nan` compares otherwise), nor when the condition would then start with `!` without `${{ }}`, which YAML reads as a tag.",
     examples: {
       bad: "if: ${{ steps.patch.outputs.file != '' && steps.check.outputs.skip == '' }}",
@@ -25209,7 +25209,7 @@ function reportEmptyComparison(ctx, found) {
   ctx.report({
     message: found.operator === "==" ? "`== ''` is a negation in a condition, which already treats '' as false" : "`!= ''` is redundant in a condition, which already treats '' as false",
     loc: segmentLoc(ctx.index, seg, found.comparison) ?? seg.loc,
-    ...fix && edits ? { suggestions: [{ title: fix.title, edits }] } : {}
+    ...fix && edits ? { suggestions: [{ title: fix.title, edits, safe: true }] } : {}
   });
 }
 function emptyComparisonFix({ source, node, binary, operator, other }) {
@@ -30165,7 +30165,8 @@ var findingSchema = object({
     array(
       object({
         title: string2(),
-        edits: array(object({ loc: locSchema, newText: string2() }))
+        edits: array(object({ loc: locSchema, newText: string2() })),
+        safe: optional(boolean2())
       })
     )
   )

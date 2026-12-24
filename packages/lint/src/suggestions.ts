@@ -24,6 +24,11 @@ export interface SuggestedEdit {
 export interface Suggestion {
   title: string;
   edits: SuggestedEdit[];
+  /**
+   * The workflows run the same with the change, so `flowpact lint --fix` makes it without anyone looking at it first.
+   * Not for a rename to a likely name, a key left to fill in, or a value that becomes another one.
+   */
+  safe?: boolean;
 }
 
 const sources = new WeakMap<ProjectIndex, Map<string, SourceFile>>();

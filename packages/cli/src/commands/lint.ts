@@ -2,6 +2,7 @@ import { jsonSafe } from '@ciatlas/core';
 import type { ImpactLevel } from '@flowpact/lint';
 import type { MarkdownOptions } from '@flowpact/reporters';
 import { type ArgsDef, defineCommand } from 'citty';
+import { fixText, runFix } from '../lib/fix';
 import type { GuideRow } from '../lib/github-access';
 import { type FailOn, runReport as runAnalysis } from '../lib/report';
 import { fetchHintsText, versionChangesText } from '../lib/text';
@@ -141,6 +142,7 @@ type ReportFlags = {
   expect?: string | undefined;
   title?: string | undefined;
   labels?: string | undefined;
+  fix?: boolean | undefined;
 };
 
 export type ReportArgs = ReportFlags & Parameters<typeof createContext>[0];
@@ -271,6 +273,12 @@ function fetchHooks(ctx: Context) {
   };
 }
 
+/** `lint --fix`: makes the safe fixes before the analysis that is reported, and says on stderr what changed. */
+async function fixFirst(ctx: Context, options: AnalysisOptions): Promise<void> {
+  const result = await runFix(ctx.session, options);
+  if (ctx.level !== 'error') ctx.stderr(fixText(result));
+}
+
 /**
  * Shared implementation of `flowpact lint`, `flowpact check` and `flowpact impact`: the API's `lint`, `check` and
  * `impact`, with the banner, the `impact:` notes and the reports printed and written as the flags ask.
@@ -291,7 +299,9 @@ export async function runReportCommand(
   const outputs = repeatedFlag(rawArgs, def, 'output').filter(Boolean);
   if (!outputs.length && args.output) outputs.push(args.output);
   const files = outputs.map(parseOutput);
-  const analysis = await runAnalysis(ctx.session, command, analysisOptions(args, paths), {
+  const options = analysisOptions(args, paths);
+  if (command === 'lint' && args.fix) await fixFirst(ctx, options);
+  const analysis = await runAnalysis(ctx.session, command, options, {
     // `flowpact impact` has nothing to report when impact mode is skipped; `lint --impact` lints without it.
     impactSkipped: (reason) => {
       ctx.stderr(`impact: skipped (${reason})`);
@@ -315,7 +325,14 @@ export const lintCommand = defineCommand({
     name: 'lint',
     description: 'Analyze workflows and local actions: inputs, secrets, outputs, matrices and call structure',
   },
-  args: reportArgs,
+  args: {
+    ...reportArgs,
+    fix: {
+      type: 'boolean',
+      description:
+        'Apply the fixes that change nothing at run time to the files, then report what is left (not with --impact)',
+    },
+  },
   run: ({ args, rawArgs, cmd }) =>
     guard(() => runReportCommand(args as unknown as ReportArgs, rawArgs, 'lint', cmd.args as ArgsDef)),
 });

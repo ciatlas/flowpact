@@ -247,9 +247,10 @@ export interface Finding {
   fingerprint: string;
   /**
    * Fixes flowpact can apply, such as renaming a misspelled name, each with the edits that make it: the text at `loc`
-   * replaced by `newText` (an empty range inserts it). Only when the change is certain.
+   * replaced by `newText` (an empty range inserts it). Only when the change is certain. `safe` marks one that changes
+   * nothing at run time, which `flowpact lint --fix` applies.
    */
-  suggestions?: { title: string; edits: { loc: Loc; newText: string }[] }[];
+  suggestions?: { title: string; edits: { loc: Loc; newText: string }[]; safe?: boolean }[];
 }
 
 /** A finding an override accepted. */

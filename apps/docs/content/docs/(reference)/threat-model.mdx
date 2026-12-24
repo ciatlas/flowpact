@@ -69,6 +69,7 @@ Paths are in this repository, except those marked (core), which are in
 9. **Suggestions to the repository's files.** Quick fixes, completion, rename, the override the editor adds and the
    regenerated contracts are edits built partly from text of the analyzed repository and the lockfile. The editor
    applies them when the user picks them; the JSON report and SARIF carry the same fixes (`suggestions`, `fixes`).
+   `flowpact lint --fix` applies those marked `safe` itself.
 
 ## Threats, ranked
 
@@ -359,8 +360,11 @@ link out of the repository.
   contracts" is not offered when a contract path is a symlink, goes through one, or leads outside the repository
   (`unsafeContractPaths` in `packages/lint/src/contracts.ts`, the check `flowpact generate` makes). The language server
   writes no file itself: it returns workspace edits, which the editor applies when the user picks one
-  (`packages/language-server/src/actions.ts`).
-- **Tests.** `packages/lint/test/suggestions.test.ts` (applying each fix removes its finding and adds no error; no fix
+  (`packages/language-server/src/actions.ts`). `flowpact lint --fix` writes only fixes a rule marks `safe` (FP507's, and
+  those of plugins that mark them), only to files the analysis read, and refuses to write through a symlink; every file
+  is checked before one is written (`writeFixes` in `packages/cli/src/lib/fix.ts`).
+- **Tests.** `packages/cli/test/fix.test.ts` (only safe fixes applied, none through a symlink);
+  `packages/lint/test/suggestions.test.ts` (applying each fix removes its finding and adds no error; no fix
   that would write a name from the lockfile or a quoted key that is not plain);
   `packages/lint/test/rules/expressions.test.ts` (FP507's fixes decide each condition as before, for every value class
   under GitHub's own evaluator; none in single-quoted, multi-line or CRLF text, or where YAML would read a tag);

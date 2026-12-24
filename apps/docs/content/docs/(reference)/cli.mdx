@@ -56,6 +56,7 @@ flowpact lint [paths…] [options]
 | `-o, --output <file>` | Also write the report to a file, replacing it; format by extension: `.sarif` / `.sarif.json` → SARIF, `.json` → JSON, `.md` → Markdown, anything else → plain text. Name the format for other names, as in `-o markdown:"$GITHUB_STEP_SUMMARY"`. Repeat it to write several reports from one run. |
 | `--fail-on error\|warning\|never` | Exit `1` when findings at this level exist (default `error`), and unless `never`, when a version change that `--fetch-remotes` grades breaks a call. |
 | `--only <codes>` | Comma-separated codes or names to run, e.g. `FP401,unused-input`. |
+| `--fix` | Apply the [safe fixes](#fix) to the files, then report what is left. |
 | `--hide-info` | Pretty terminal output only: do not list info findings (they are still counted). JSON, Markdown and SARIF always include them. |
 | `--include-graph` | Add the data-flow graph to JSON output and the call graph (Mermaid) to Markdown output. |
 | `--dump-graph <file>` | Write the data-flow graph as JSON (debugging). |
@@ -71,6 +72,28 @@ flowpact lint [paths…] [options]
 The summary card at the end:
 
 <Screenshot name="lint-summary" alt="flowpact summary card with counts per severity and the most frequent codes" />
+
+### Fix
+
+`flowpact lint --fix` makes the fixes that change nothing at run time, then reports what is left. Stderr says how many
+findings it fixed, and in which files. For now that is one rule's: [`FP507`](/docs/rules/fp507), which removes a
+comparison with `''` that a condition does not need. The rule is off by default, so turn it on first:
+
+```yaml title=".github/flowpact/flowpact.config.yml"
+rules:
+  FP507: info
+```
+
+```sh
+flowpact lint --fix                      # every workflow and action
+flowpact lint --fix .github/workflows    # only these
+flowpact lint --fix --only FP507         # only this rule's fixes, and only its findings in the report
+```
+
+It leaves the other [quick fixes](/docs/editors#quick-fixes), such as a rename to a likely name, to you in the editor:
+they change what a workflow does or need a value from you. Findings accepted by an override or an ignore comment stay
+as they are, and so do comparisons that [`FP105`](/docs/rules/fp105) counts on, also with `--only FP507`. It does not
+write through a symbolic link, and cannot be combined with `--impact`. `flowpact check` has no `--fix`.
 
 ### Output formats
 
@@ -137,7 +160,8 @@ The JSON report follows [`/schemas/report/v1.json`](/schemas/report/v1.json):
 - `fingerprint` is stable across unrelated edits (line shifts, changed counts), so it can be used to track findings
   over time.
 - `suggestions`, on some findings, are fixes flowpact can apply: each has a `title` and the `edits` that make it, the
-  text at `loc` replaced by `newText`. A rule suggests one only when the change is certain:
+  text at `loc` replaced by `newText`. `safe: true` marks one that changes nothing at run time, which
+  [`--fix`](#fix) applies. A rule suggests one only when the change is certain:
   - rename a misspelled input, secret, output or step id to the name its "did you mean" points at;
   - add a missing required input or secret to a call (`with:`, `secrets:`), or a missing key to the matrix `include`
     entries that lack it, with an empty value for you to fill in;

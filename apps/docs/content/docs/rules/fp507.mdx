@@ -15,7 +15,7 @@ An `if:` treats `''`, `null`, `0` and `false` as false and every other value as 
 
 ## How to fix
 
-Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. The editor offers it as a quick fix where the change is certain.
+Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. `flowpact lint --fix` removes it where the change is certain, and the editor offers it as a quick fix.
 
 ## Example
 

@@ -382,6 +382,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "safe": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -604,6 +607,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "safe": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -852,6 +858,9 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "safe": {
+                  "type": "boolean"
                 }
               },
               "required": [

@@ -36,6 +36,7 @@ export const findingSchema = z.object({
       z.object({
         title: z.string(),
         edits: z.array(z.object({ loc: locSchema, newText: z.string() })),
+        safe: z.optional(z.boolean()),
       }),
     ),
   ),
