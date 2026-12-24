@@ -4,6 +4,13 @@ All notable changes to flowpact (called wfc before 0.2.0) are documented here. T
 [Semantic Versioning](https://semver.org/). Rule codes (`FPnnn`) are stable: a code never changes meaning, and removed
 codes are not reused. They were renamed once, from `WFCnnn` to `FPnnn` with the same numbers, in 0.2.0.
 
+## [0.30.0](https://github.com/ciatlas/flowpact/compare/v0.29.4...v0.30.0) (2026-12-24)
+
+
+### Features
+
+* **cli:** lint --fix applies the fixes that change nothing at run time ([#300](https://github.com/ciatlas/flowpact/issues/300)) ([c3199fe](https://github.com/ciatlas/flowpact/commit/c3199fe547aaa23b2ed242d1d5e528e36804f1e1))
+
 ## [0.29.4](https://github.com/ciatlas/flowpact/compare/v0.29.3...v0.29.4) (2026-12-23)
 
 
