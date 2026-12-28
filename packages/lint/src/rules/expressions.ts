@@ -424,7 +424,7 @@ const redundantEmptyComparison = defineRule({
       "Only a comparison with the string `''` that decides the condition: the whole `if:`, or an operand of `!`, `&&` " +
       "or `||` in it. Not `!= null`, `!= 0` or `!= false`, which differ for `'0'`; not inside a comparison, a function's " +
       'arguments (`case()` requires real booleans) or an `if:` with text around its `${{ }}`, which is always true; ' +
-      'not under `env:`, `with:`, `outputs:` or `continue-on-error:`. While FP105 runs, not for an optional input ' +
+      'not under `env:`, `with:`, `outputs:` or `continue-on-error:`. While FP105 is on, not for an optional input ' +
       "without a default: FP105 reports one decided by its truthiness, and counts `!= ''` as handling the omitted case. " +
       'Nor a condition that a YAML alias shares with another key (`if: *flag`), whose text may be a value. Off by ' +
       'default: the comparison is harmless, and some prefer it written out; turn it on with `FP507: info`. The quick ' +
@@ -544,13 +544,14 @@ function mayBeNaN(e: Expr): boolean {
 }
 
 /**
- * The reads, as `<site id>:<offset>`, of a unit's optional inputs without a default, while FP105 runs: FP105 counts
+ * The reads, as `<site id>:<offset>`, of a unit's optional inputs without a default, while FP105 is on (also when
+ * `--only` leaves it out, so the finding and its fix are those of a full run): FP105 counts
  * `inputs.x != ''` as handling the omitted case and reports `inputs.x` alone, so removing the comparison would trade
  * one finding for another.
  */
 function fp105Reads(ctx: RuleContext, unit: UnitDecl): Set<string> {
   const reads = new Set<string>();
-  if (!ctx.runs('FP105')) return reads;
+  if (!ctx.enabled('FP105')) return reads;
   for (const input of Object.values(declaredInputs(unit))) {
     if (!emptyWhenOmitted(input)) continue;
     for (const u of ctx.index.usagesOf(sym.input(unit.path, input.name)))

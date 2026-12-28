@@ -1,6 +1,6 @@
 import { jsonSafe } from '@ciatlas/core';
 import type { ImpactLevel } from '@flowpact/lint';
-import type { MarkdownOptions } from '@flowpact/reporters';
+import { type MarkdownOptions, renderPatch } from '@flowpact/reporters';
 import { type ArgsDef, defineCommand } from 'citty';
 import { fixText, runFix } from '../lib/fix';
 import type { GuideRow } from '../lib/github-access';
@@ -12,6 +12,7 @@ import {
   createContext,
   cwdPath,
   displayPath,
+  EXIT,
   guard,
   pathArgs,
   pluginArgs,
@@ -143,6 +144,7 @@ type ReportFlags = {
   title?: string | undefined;
   labels?: string | undefined;
   fix?: boolean | undefined;
+  'dry-run'?: boolean | undefined;
 };
 
 export type ReportArgs = ReportFlags & Parameters<typeof createContext>[0];
@@ -273,10 +275,25 @@ function fetchHooks(ctx: Context) {
   };
 }
 
-/** `lint --fix`: makes the safe fixes before the analysis that is reported, and says on stderr what changed. */
-async function fixFirst(ctx: Context, options: AnalysisOptions): Promise<void> {
-  const result = await runFix(ctx.session, options);
+/**
+ * `lint --fix`: makes the safe fixes before the analysis that is reported, and says on stderr what changed. With
+ * `--dry-run`, prints the diff instead, and the run ends there (true).
+ */
+async function fixFirst(ctx: Context, options: AnalysisOptions, dryRun: boolean): Promise<boolean> {
+  const result = await runFix(ctx.session, { ...options, dryRun });
   if (ctx.level !== 'error') ctx.stderr(fixText(result));
+  if (dryRun && result.fixed) ctx.stdout(renderPatch(result.patch(), ctx.render));
+  return dryRun;
+}
+
+/** Refuses `--dry-run` where it would do nothing, or leave out a report that was asked for. */
+function checkDryRun(args: ReportArgs, outputs: string[]): void {
+  if (!args['dry-run']) return;
+  if (!args.fix) throw new UsageError('--dry-run is for `flowpact lint --fix`: lint alone changes nothing.');
+  if (outputs.length || args['dump-graph'] || args.format !== 'pretty')
+    throw new UsageError(
+      '--fix --dry-run prints the diff and no report: leave out --format, --output and --dump-graph.',
+    );
 }
 
 /**
@@ -299,8 +316,10 @@ export async function runReportCommand(
   const outputs = repeatedFlag(rawArgs, def, 'output').filter(Boolean);
   if (!outputs.length && args.output) outputs.push(args.output);
   const files = outputs.map(parseOutput);
+  if (command === 'lint') checkDryRun(args, outputs);
   const options = analysisOptions(args, paths);
-  if (command === 'lint' && args.fix) await fixFirst(ctx, options);
+  if (command === 'lint' && args.fix && (await fixFirst(ctx, options, Boolean(args['dry-run']))))
+    return EXIT.ok;
   const analysis = await runAnalysis(ctx.session, command, options, {
     // `flowpact impact` has nothing to report when impact mode is skipped; `lint --impact` lints without it.
     impactSkipped: (reason) => {
@@ -331,6 +350,10 @@ export const lintCommand = defineCommand({
       type: 'boolean',
       description:
         'Apply the fixes that change nothing at run time to the files, then report what is left (not with --impact)',
+    },
+    'dry-run': {
+      type: 'boolean',
+      description: 'With --fix: show the changes as a diff, without writing anything or reporting',
     },
   },
   run: ({ args, rawArgs, cmd }) =>

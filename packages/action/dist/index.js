@@ -22302,21 +22302,22 @@ function planContracts(index, fs3) {
   entries2.sort((a, b) => byCodePoint(a.file, b.file));
   return planOf(entries2, skipped);
 }
+function patchHunks(file, before, after) {
+  return formatPatch(structuredPatch(`a/${file}`, `b/${file}`, before, after, "", "", { context: 3 })).split("\n").filter((_l, i, all) => i > all.findIndex((x) => x.startsWith("+++"))).join("\n").replace(/\n*$/, "\n");
+}
 function contractPatch(plan) {
   const parts = [];
   for (const e of plan.entries) {
     if (e.status === "unchanged") continue;
     const before = e.status === "create" ? "" : e.before ?? "";
     const after = e.status === "delete" ? "" : e.after ?? "";
-    const patch = structuredPatch(`a/${e.file}`, `b/${e.file}`, before, after, "", "", { context: 3 });
-    const body = formatPatch(patch).split("\n").filter((_l, i, all) => i > all.findIndex((x) => x.startsWith("+++"))).join("\n");
     const header = [`diff --git a/${e.file} b/${e.file}`];
     if (e.status === "create") header.push("new file mode 100644", "--- /dev/null", `+++ b/${e.file}`);
     else if (e.status === "delete")
       header.push("deleted file mode 100644", `--- a/${e.file}`, "+++ /dev/null");
     else header.push(`--- a/${e.file}`, `+++ b/${e.file}`);
     parts.push(`${header.join("\n")}
-${body.replace(/\n*$/, "\n")}`);
+${patchHunks(e.file, before, after)}`);
   }
   return parts.join("");
 }
@@ -25110,7 +25111,7 @@ var redundantEmptyComparison = defineRule({
     summary: "A condition compares a value with `''` (`!= ''`, `== ''`), which `if:` already does by itself.",
     why: "An `if:` treats `''`, `null`, `0` and `false` as false and every other value as true, so `x != ''` decides it the same way as `x`, and `x == ''` as `!x`. Outside a condition the comparison matters: under `env:`, `with:` or `outputs:` it turns the value into `true` or `false`, and `continue-on-error:` accepts only a boolean.",
     fix: "Remove the comparison: `x != ''` becomes `x`, and `x == ''` becomes `!x`. `flowpact lint --fix` removes it where the change is certain, and the editor offers it as a quick fix.",
-    scope: "Only a comparison with the string `''` that decides the condition: the whole `if:`, or an operand of `!`, `&&` or `||` in it. Not `!= null`, `!= 0` or `!= false`, which differ for `'0'`; not inside a comparison, a function's arguments (`case()` requires real booleans) or an `if:` with text around its `${{ }}`, which is always true; not under `env:`, `with:`, `outputs:` or `continue-on-error:`. While FP105 runs, not for an optional input without a default: FP105 reports one decided by its truthiness, and counts `!= ''` as handling the omitted case. Nor a condition that a YAML alias shares with another key (`if: *flag`), whose text may be a value. Off by default: the comparison is harmless, and some prefer it written out; turn it on with `FP507: info`. The quick fix is offered for a condition written on one line, not in a single-quoted YAML string, in a file with LF line endings; not for a value in parentheses (`(a || b) != ''`) or a matrix value (YAML's `.nan` compares otherwise), nor when the condition would then start with `!` without `${{ }}`, which YAML reads as a tag.",
+    scope: "Only a comparison with the string `''` that decides the condition: the whole `if:`, or an operand of `!`, `&&` or `||` in it. Not `!= null`, `!= 0` or `!= false`, which differ for `'0'`; not inside a comparison, a function's arguments (`case()` requires real booleans) or an `if:` with text around its `${{ }}`, which is always true; not under `env:`, `with:`, `outputs:` or `continue-on-error:`. While FP105 is on, not for an optional input without a default: FP105 reports one decided by its truthiness, and counts `!= ''` as handling the omitted case. Nor a condition that a YAML alias shares with another key (`if: *flag`), whose text may be a value. Off by default: the comparison is harmless, and some prefer it written out; turn it on with `FP507: info`. The quick fix is offered for a condition written on one line, not in a single-quoted YAML string, in a file with LF line endings; not for a value in parentheses (`(a || b) != ''`) or a matrix value (YAML's `.nan` compares otherwise), nor when the condition would then start with `!` without `${{ }}`, which YAML reads as a tag.",
     examples: {
       bad: "if: ${{ steps.patch.outputs.file != '' && steps.check.outputs.skip == '' }}",
       good: "if: ${{ steps.patch.outputs.file && !steps.check.outputs.skip }}"
@@ -25187,7 +25188,7 @@ function mayBeNaN(e) {
 }
 function fp105Reads(ctx, unit) {
   const reads = /* @__PURE__ */ new Set();
-  if (!ctx.runs("FP105")) return reads;
+  if (!ctx.enabled("FP105")) return reads;
   for (const input2 of Object.values(declaredInputs(unit))) {
     if (!emptyWhenOmitted(input2)) continue;
     for (const u of ctx.index.usagesOf(sym.input(unit.path, input2.name)))
@@ -28646,12 +28647,12 @@ function impactOf(opts, index, lookAt, logger) {
 }
 function ruleRun(fields) {
   const { registry: registry2, severities, only } = fields;
-  const runs = (code) => {
+  const enabled = (code) => {
     const rule = registry2.get(code);
-    if (!rule) return false;
-    return (severities.get(rule.code) ?? rule.defaultSeverity) !== "off" && (!only || only.includes(rule.code));
+    return rule !== void 0 && (severities.get(rule.code) ?? rule.defaultSeverity) !== "off";
   };
-  return { ...fields, runs, skipped: [] };
+  const runs = (code) => enabled(code) && (!only || only.includes(registry2.get(code).code));
+  return { ...fields, runs, enabled, skipped: [] };
 }
 function ruleContext(run2, rule, severity, out, extra) {
   return {
@@ -28660,6 +28661,7 @@ function ruleContext(run2, rule, severity, out, extra) {
     logger: run2.ruleLog.child(rule.code),
     matrix: run2.matrix,
     runs: run2.runs,
+    enabled: run2.enabled,
     ...run2.configFile ? { configFile: run2.configFile } : {},
     ...run2.contracts ? { contracts: run2.contracts } : {},
     ...run2.impact ? { impact: run2.impact } : {},

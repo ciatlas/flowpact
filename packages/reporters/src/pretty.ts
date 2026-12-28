@@ -283,6 +283,8 @@ function codeLines(t: Theme, result: AnalysisResult): string[] {
   }
   if (codes.length > 10) lines.push(c.dim(`… ${codes.length - 10} more codes`));
   lines.push('');
+  const fixable = result.findings.filter((f) => f.suggestions?.some((s) => s.safe)).length;
+  if (fixable) lines.push(c.dim(`Fix ${fixable} of them: flowpact lint --fix (--dry-run shows the diff)`));
   lines.push(c.dim(`Explain any code: flowpact explain <code>`));
   return lines;
 }

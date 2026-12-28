@@ -669,21 +669,21 @@ interface RuleRun {
   generatedFiles: Map<string, string>;
   /** Whether a rule runs in this analysis (`ctx.runs`). */
   runs: (code: string) => boolean;
+  /** Whether a rule is loaded and not turned off, whatever `--only` selects (`ctx.enabled`). */
+  enabled: (code: string) => boolean;
   /** Findings not reported because they are about the internals of generated files. */
   skipped: Finding[];
 }
 
-/** A run of these rules, with `runs` answering for it. */
-function ruleRun(fields: Omit<RuleRun, 'runs' | 'skipped'>): RuleRun {
+/** A run of these rules, with `runs` and `enabled` answering for it. */
+function ruleRun(fields: Omit<RuleRun, 'runs' | 'enabled' | 'skipped'>): RuleRun {
   const { registry, severities, only } = fields;
-  const runs = (code: string): boolean => {
+  const enabled = (code: string): boolean => {
     const rule = registry.get(code);
-    if (!rule) return false;
-    return (
-      (severities.get(rule.code) ?? rule.defaultSeverity) !== 'off' && (!only || only.includes(rule.code))
-    );
+    return rule !== undefined && (severities.get(rule.code) ?? rule.defaultSeverity) !== 'off';
   };
-  return { ...fields, runs, skipped: [] };
+  const runs = (code: string): boolean => enabled(code) && (!only || only.includes(registry.get(code)!.code));
+  return { ...fields, runs, enabled, skipped: [] };
 }
 
 /** The context a rule checks in; what it reports goes to `out`, or to the skipped findings for a generated file. */
@@ -700,6 +700,7 @@ function ruleContext(
     logger: run.ruleLog.child(rule.code),
     matrix: run.matrix,
     runs: run.runs,
+    enabled: run.enabled,
     ...(run.configFile ? { configFile: run.configFile } : {}),
     ...(run.contracts ? { contracts: run.contracts } : {}),
     ...(run.impact ? { impact: run.impact } : {}),

@@ -362,7 +362,7 @@ link out of the repository.
   writes no file itself: it returns workspace edits, which the editor applies when the user picks one
   (`packages/language-server/src/actions.ts`). `flowpact lint --fix` writes only fixes a rule marks `safe` (FP507's, and
   those of plugins that mark them), only to files the analysis read, and refuses to write through a symlink; every file
-  is checked before one is written (`writeFixes` in `packages/cli/src/lib/fix.ts`).
+  is checked before one is written (`writeChanges` in `packages/cli/src/lib/fix.ts`).
 - **Tests.** `packages/cli/test/fix.test.ts` (only safe fixes applied, none through a symlink);
   `packages/lint/test/suggestions.test.ts` (applying each fix removes its finding and adds no error; no fix
   that would write a name from the lockfile or a quoted key that is not plain);

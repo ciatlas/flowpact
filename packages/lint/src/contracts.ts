@@ -763,6 +763,19 @@ export function planContracts(index: ProjectIndex, fs: FileSystem): ContractPlan
   return planOf(entries, skipped);
 }
 
+/** The hunks that change a file's text, ending with a line break. */
+function patchHunks(file: string, before: string, after: string): string {
+  return formatPatch(structuredPatch(`a/${file}`, `b/${file}`, before, after, '', '', { context: 3 }))
+    .split('\n')
+    .filter((_l, i, all) => i > all.findIndex((x) => x.startsWith('+++')))
+    .join('\n')
+    .replace(/\n*$/, '\n');
+}
+
+/** The change to one existing file as a patch for `git apply`. */
+export const filePatch = (file: string, before: string, after: string): string =>
+  `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n${patchHunks(file, before, after)}`;
+
 /** A unified diff of the plan, with git headers, applicable with `git apply` from the repository root. */
 export function contractPatch(plan: ContractPlan): string {
   const parts: string[] = [];
@@ -770,17 +783,12 @@ export function contractPatch(plan: ContractPlan): string {
     if (e.status === 'unchanged') continue;
     const before = e.status === 'create' ? '' : (e.before ?? '');
     const after = e.status === 'delete' ? '' : (e.after ?? '');
-    const patch = structuredPatch(`a/${e.file}`, `b/${e.file}`, before, after, '', '', { context: 3 });
-    const body = formatPatch(patch)
-      .split('\n')
-      .filter((_l, i, all) => i > all.findIndex((x) => x.startsWith('+++')))
-      .join('\n');
     const header = [`diff --git a/${e.file} b/${e.file}`];
     if (e.status === 'create') header.push('new file mode 100644', '--- /dev/null', `+++ b/${e.file}`);
     else if (e.status === 'delete')
       header.push('deleted file mode 100644', `--- a/${e.file}`, '+++ /dev/null');
     else header.push(`--- a/${e.file}`, `+++ b/${e.file}`);
-    parts.push(`${header.join('\n')}\n${body.replace(/\n*$/, '\n')}`);
+    parts.push(`${header.join('\n')}\n${patchHunks(e.file, before, after)}`);
   }
   return parts.join('');
 }

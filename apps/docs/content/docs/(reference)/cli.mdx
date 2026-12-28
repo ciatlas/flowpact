@@ -56,7 +56,7 @@ flowpact lint [paths…] [options]
 | `-o, --output <file>` | Also write the report to a file, replacing it; format by extension: `.sarif` / `.sarif.json` → SARIF, `.json` → JSON, `.md` → Markdown, anything else → plain text. Name the format for other names, as in `-o markdown:"$GITHUB_STEP_SUMMARY"`. Repeat it to write several reports from one run. |
 | `--fail-on error\|warning\|never` | Exit `1` when findings at this level exist (default `error`), and unless `never`, when a version change that `--fetch-remotes` grades breaks a call. |
 | `--only <codes>` | Comma-separated codes or names to run, e.g. `FP401,unused-input`. |
-| `--fix` | Apply the [safe fixes](#fix) to the files, then report what is left. |
+| `--fix` | Apply the [safe fixes](#fix) to the files, then report what is left. With `--dry-run`, only show them as a diff. |
 | `--hide-info` | Pretty terminal output only: do not list info findings (they are still counted). JSON, Markdown and SARIF always include them. |
 | `--include-graph` | Add the data-flow graph to JSON output and the call graph (Mermaid) to Markdown output. |
 | `--dump-graph <file>` | Write the data-flow graph as JSON (debugging). |
@@ -85,6 +85,7 @@ rules:
 ```
 
 ```sh
+flowpact lint --fix --dry-run            # show the changes as a diff, write nothing
 flowpact lint --fix                      # every workflow and action
 flowpact lint --fix .github/workflows    # only these
 flowpact lint --fix --only FP507         # only this rule's fixes, and only its findings in the report
@@ -94,6 +95,9 @@ It leaves the other [quick fixes](/docs/editors#quick-fixes), such as a rename t
 they change what a workflow does or need a value from you. Findings accepted by an override or an ignore comment stay
 as they are, and so do comparisons that [`FP105`](/docs/rules/fp105) counts on, also with `--only FP507`. It does not
 write through a symbolic link, and cannot be combined with `--impact`. `flowpact check` has no `--fix`.
+
+`--dry-run` prints the diff and nothing else: no report, and the exit code is `0`. The summary of every pretty report
+says how many of its findings `--fix` would fix.
 
 ### Output formats
 

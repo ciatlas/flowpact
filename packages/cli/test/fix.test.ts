@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -41,6 +42,10 @@ const workflow = (...conditions: string[]) =>
 
 const X = 'steps.a.outputs.x';
 
+/** FP105 counts `!= ''` as handling the omitted input. */
+const FP105_NEEDS =
+  "on:\n  workflow_call:\n    inputs:\n      f: { type: string }\npermissions: {}\njobs:\n  j:\n    if: ${{ inputs.f != '' }}\n    runs-on: ubuntu-latest\n    steps: [{ run: echo hi }]\n";
+
 describe('lint --fix', () => {
   it('removes redundant comparisons and leaves those that make a value', async () => {
     const before = (cond: string[]) =>
@@ -51,10 +56,10 @@ describe('lint --fix', () => {
       [`${WF}/b.yml`]: workflow(`\${{ ${X} == '' }}`),
       [`${WF}/c.yml`]: workflow(`\${{ ${X} }}`),
     });
-    expect(await fix(root)).toEqual({ fixed: 4, files: [`${WF}/a.yml`, `${WF}/b.yml`] });
+    expect(await fix(root)).toMatchObject({ fixed: 4, files: [`${WF}/a.yml`, `${WF}/b.yml`] });
     expect(read(root, `${WF}/a.yml`)).toBe(before([`\${{ ${X} && ${X} != '0' }}`, `${X} || ${X}`]));
     expect(read(root, `${WF}/b.yml`)).toBe(workflow(`\${{ !${X} }}`));
-    expect(await fix(root)).toEqual({ fixed: 0, files: [] });
+    expect(await fix(root)).toMatchObject({ fixed: 0, files: [] });
   });
 
   it('fixes only within the paths, by the rules --only names, and nothing accepted or off', async () => {
@@ -76,11 +81,9 @@ describe('lint --fix', () => {
   });
 
   it('keeps a comparison FP105 counts on, also with --only FP507', async () => {
-    const text =
-      "on:\n  workflow_call:\n    inputs:\n      f: { type: string }\npermissions: {}\njobs:\n  j:\n    if: ${{ inputs.f != '' }}\n    runs-on: ubuntu-latest\n    steps: [{ run: echo hi }]\n";
-    const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: text });
+    const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: FP105_NEEDS });
     expect((await fix(root, { only: ['fp507'] })).fixed).toBe(0);
-    expect(read(root, `${WF}/a.yml`)).toBe(text);
+    expect(read(root, `${WF}/a.yml`)).toBe(FP105_NEEDS);
   });
 
   it('keeps a byte order mark and text outside ASCII', async () => {
@@ -88,6 +91,20 @@ describe('lint --fix', () => {
     const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: make(`\${{ '🚀' == ${X} || ${X} != '' }}`) });
     expect((await fix(root)).fixed).toBe(1);
     expect(read(root, `${WF}/a.yml`)).toBe(make(`\${{ '🚀' == ${X} || ${X} }}`));
+  });
+
+  it('with dryRun writes nothing, and its patch is what a run writes', async () => {
+    const text = `\uFEFF${workflow(`\${{ ${X} != '' }}`, `\${{ !(${X} == '') }}`)}`;
+    const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: text });
+    const dry = await fix(root, { dryRun: true });
+    expect(dry).toMatchObject({ fixed: 2, files: [`${WF}/a.yml`], dryRun: true });
+    expect(read(root, `${WF}/a.yml`)).toBe(text);
+    execFileSync('git', ['apply', '-'], { cwd: root, input: dry.patch() });
+    const patched = read(root, `${WF}/a.yml`);
+    writeFileSync(join(root, `${WF}/a.yml`), text);
+    expect((await fix(root)).patch()).toBe(dry.patch());
+    expect(read(root, `${WF}/a.yml`)).toBe(patched);
+    expect((await fix(root, { dryRun: true })).patch()).toBe('');
   });
 
   it('writes nothing when a file is a symlink', async () => {
@@ -149,6 +166,36 @@ describe('the command', () => {
     expect(JSON.parse(out).findings).toEqual([]);
     await run(['--root', root, '--fix']);
     expect(err).toContain('fix: nothing to fix');
+  });
+
+  it('--dry-run prints the diff and no report', async () => {
+    const text = workflow(`\${{ ${X} != '' }}`);
+    const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: text });
+    await run(['--root', root, '--fix', '--dry-run', '--no-color', '--fail-on', 'warning']);
+    expect([process.exitCode, read(root, `${WF}/a.yml`)]).toEqual([0, text]);
+    expect(err).toContain('fix: 1 finding would be fixed in 1 file');
+    expect(out).toContain(`-      - if: \${{ ${X} != '' }}\n+      - if: \${{ ${X} }}`);
+    expect(out).not.toContain('Summary');
+    for (const [args, message] of [
+      [['--dry-run'], '--dry-run is for `flowpact lint --fix`'],
+      [['--fix', '--dry-run', '-o', 'x.json'], 'prints the diff and no report'],
+    ] as const) {
+      await run(['--root', root, ...args]);
+      expect(process.exitCode).toBe(2);
+      expect(err).toContain(message);
+    }
+  });
+
+  it('the report counts what --fix would fix, also with --only', async () => {
+    const root = repo({ [CONFIG]: ON, [`${WF}/a.yml`]: workflow(`\${{ ${X} != '' }}`) });
+    await run(['--root', root, '--no-color']);
+    expect(out).toContain('Fix 1 of them: flowpact lint --fix');
+    out = '';
+    // FP105 counts on this comparison: neither reported by FP507 nor fixed, with --only FP507 either.
+    writeFileSync(join(root, `${WF}/a.yml`), FP105_NEEDS);
+    await run(['--root', root, '--no-color', '--only', 'FP507']);
+    expect(out).toContain('No problems found');
+    expect(out).not.toContain('--fix');
   });
 
   it('refuses --impact', async () => {
