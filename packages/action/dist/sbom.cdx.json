@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:781837b6-cbd9-57a0-bcb2-50b3a9a9d908",
+  "serialNumber": "urn:uuid:a1afabb9-5d73-5ef2-9114-e4eb2e18a62a",
   "version": 1,
   "metadata": {
     "component": {
@@ -66,6 +66,26 @@
       "name": "@actions/expressions",
       "version": "0.3.61",
       "purl": "pkg:npm/%40actions/expressions@0.3.61",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/actions/languageservices"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40actions/expressions@0.3.62",
+      "name": "@actions/expressions",
+      "version": "0.3.62",
+      "purl": "pkg:npm/%40actions/expressions@0.3.62",
       "licenses": [
         {
           "license": {
@@ -368,6 +388,7 @@
         "pkg:npm/%40actions/core@3.0.1",
         "pkg:npm/%40actions/exec@3.0.0",
         "pkg:npm/%40actions/expressions@0.3.61",
+        "pkg:npm/%40actions/expressions@0.3.62",
         "pkg:npm/%40actions/http-client@4.0.1",
         "pkg:npm/%40actions/io@3.0.2",
         "pkg:npm/%40actions/workflow-parser@0.3.61",
